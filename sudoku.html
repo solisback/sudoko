@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sudoku</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f0f0f0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 { margin-bottom: 10px; }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(9, 40px);
+    grid-template-rows: repeat(9, 40px);
+    border: 3px solid #000;
+    background: #fff;
+  }
+  .cell {
+    width: 40px;
+    height: 40px;
+    text-align: center;
+    font-size: 20px;
+    border: 1px solid #bbb;
+    outline: none;
+  }
+  .cell:focus { background: #cfe8ff; }
+  .fixed {
+    background: #e8e8e8;
+    font-weight: bold;
+    color: #000;
+  }
+  .invalid { background: #ffb3b3 !important; }
+  /* Thick borders for 3x3 blocks */
+  .cell:nth-child(3n) { border-right: 2px solid #000; }
+  .cell:nth-child(9n) { border-right: 1px solid #bbb; }
+  #board .cell:nth-child(n+19):nth-child(-n+27),
+  #board .cell:nth-child(n+46):nth-child(-n+54) {
+    border-bottom: 2px solid #000;
+  }
+  #board .cell:nth-child(-n+9) { border-top: 2px solid #000; }
+  #controls { margin-top: 15px; }
+  button {
+    padding: 8px 16px;
+    margin: 0 5px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  #message { margin-top: 10px; font-weight: bold; }
+</style>
+</head>
+<body>
+  <h1>Sudoku</h1>
+  <div id="board"></div>
+  <div id="controls">
+    <button onclick="checkBoard()">Check</button>
+    <button onclick="solveBoard()">Solve</button>
+    <button onclick="newGame()">New Game</button>
+  </div>
+  <div id="message"></div>
+
+<script>
+const puzzle = [
+  [5,3,0, 0,7,0, 0,0,0],
+  [6,0,0, 1,9,5, 0,0,0],
+  [0,9,8, 0,0,0, 0,6,0],
+
+  [8,0,0, 0,6,0, 0,0,3],
+  [4,0,0, 8,0,3, 0,0,1],
+  [7,0,0, 0,2,0, 0,0,6],
+
+  [0,6,0, 0,0,0, 2,8,0],
+  [0,0,0, 4,1,9, 0,0,5],
+  [0,0,0, 0,8,0, 0,7,9]
+];
+
+const board = document.getElementById('board');
+
+function buildBoard() {
+  board.innerHTML = '';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 1;
+      input.className = 'cell';
+      input.dataset.row = r;
+      input.dataset.col = c;
+      if (puzzle[r][c] !== 0) {
+        input.value = puzzle[r][c];
+        input.classList.add('fixed');
+        input.readOnly = true;
+      }
+      input.addEventListener('input', e => {
+        const v = e.target.value;
+        if (!/^[1-9]$/.test(v)) e.target.value = '';
+        e.target.classList.remove('invalid');
+      });
+      board.appendChild(input);
+    }
+  }
+}
+
+function readBoard() {
+  const grid = Array.from({length: 9}, () => Array(9).fill(0));
+  document.querySelectorAll('.cell').forEach(cell => {
+    const r = +cell.dataset.row;
+    const c = +cell.dataset.col;
+    grid[r][c] = cell.value ? +cell.value : 0;
+  });
+  return grid;
+}
+
+function isValid(grid, r, c, n) {
+  for (let i = 0; i < 9; i++) {
+    if (i !== c && grid[r][i] === n) return false;
+    if (i !== r && grid[i][c] === n) return false;
+  }
+  const br = Math.floor(r/3)*3, bc = Math.floor(c/3)*3;
+  for (let i = br; i < br+3; i++)
+    for (let j = bc; j < bc+3; j++)
+      if ((i !== r || j !== c) && grid[i][j] === n) return false;
+  return true;
+}
+
+function checkBoard() {
+  const grid = readBoard();
+  let allValid = true, complete = true;
+  document.querySelectorAll('.cell').forEach(cell => cell.classList.remove('invalid'));
+  document.querySelectorAll('.cell').forEach(cell => {
+    const r = +cell.dataset.row, c = +cell.dataset.col;
+    const v = grid[r][c];
+    if (v === 0) { complete = false; return; }
+    if (!isValid(grid, r, c, v)) {
+      cell.classList.add('invalid');
+      allValid = false;
+    }
+  });
+  const msg = document.getElementById('message');
+  if (!allValid) {
+    msg.textContent = 'There are conflicts.';
+    msg.style.color = 'red';
+  } else if (!complete) {
+    msg.textContent = 'So far so good — keep going!';
+    msg.style.color = 'orange';
+  } else {
+    msg.textContent = 'You solved it! 🎉';
+    msg.style.color = 'green';
+  }
+}
+
+function solve(grid) {
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (grid[r][c] === 0) {
+        for (let n = 1; n <= 9; n++) {
+          if (isValid(grid, r, c, n)) {
+            grid[r][c] = n;
+            if (solve(grid)) return true;
+            grid[r][c] = 0;
+          }
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function solveBoard() {
+  const grid = readBoard();
+  if (solve(grid)) {
+    document.querySelectorAll('.cell').forEach(cell => {
+      const r = +cell.dataset.row, c = +cell.dataset.col;
+      cell.value = grid[r][c];
+      cell.classList.remove('invalid');
+    });
+    document.getElementById('message').textContent = 'Solved!';
+    document.getElementById('message').style.color = 'green';
+  } else {
+    document.getElementById('message').textContent = 'No solution found.';
+    document.getElementById('message').style.color = 'red';
+  }
+}
+
+function newGame() {
+  buildBoard();
+  document.getElementById('message').textContent = '';
+}
+
+buildBoard();
+</script>
+</body>
+</html>
